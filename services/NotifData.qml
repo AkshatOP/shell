@@ -43,6 +43,9 @@ QtObject {
     property string notificationId
     property string summary
     property string body
+    // Body with markup (e.g. <a href> from browsers) removed, for single-line elided previews.
+    // Eliding the raw markup can cut a tag in half, which then renders as literal text.
+    readonly property string bodyPlain: body.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim()
     property string appIcon
     property string appName
     property string image
