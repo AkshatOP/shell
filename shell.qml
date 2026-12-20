@@ -46,8 +46,10 @@ ShellRoot {
     Background {}
     Drawers {}
     AreaPicker {}
-    Lock {
-        id: lock
+
+    Loader {
+        active: Config.lock.enabled
+        sourceComponent: Lock {}
     }
 
     // Shimeji desktop pets (ported from MiDnight)
@@ -64,7 +66,5 @@ ShellRoot {
     BatteryMonitor {}
     GameMode {}
     IdleInhibit {}
-    IdleMonitors {
-        lock: lock
-    }
+    IdleMonitors {}
 }
