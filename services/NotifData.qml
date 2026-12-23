@@ -64,10 +64,24 @@ QtObject {
         return monitor?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false;
     }
 
+    // Ephemeral = popup shows, then the notif is removed from history instead of being kept.
+    // Apps listed in CAELESTIA_EPHEMERAL_NOTIF_APPS (comma-separated, case-insensitive) or notifs
+    // with the freedesktop "transient" hint. Timeout: CAELESTIA_EPHEMERAL_NOTIF_TIMEOUT ms (default 10000).
+    readonly property bool ephemeral: {
+        const apps = (Quickshell.env("CAELESTIA_EPHEMERAL_NOTIF_APPS") ?? "").toLowerCase().split(",").map(a => a.trim()).filter(a => a);
+        return apps.includes((appName ?? "").toLowerCase()) || (hints?.transient ?? false) == true;
+    }
+    readonly property int ephemeralTimeout: parseInt(Quickshell.env("CAELESTIA_EPHEMERAL_NOTIF_TIMEOUT") ?? "") || 10000
+
     readonly property Timer timer: Timer {
         running: true
-        interval: notif.expireTimeout > 0 ? notif.expireTimeout : notif.hasFullscreen ? GlobalConfig.notifs.fullscreenExpireTimeout : GlobalConfig.notifs.defaultExpireTimeout
+        interval: notif.ephemeral ? notif.ephemeralTimeout : notif.expireTimeout > 0 ? notif.expireTimeout : notif.hasFullscreen ? GlobalConfig.notifs.fullscreenExpireTimeout : GlobalConfig.notifs.defaultExpireTimeout
         onTriggered: {
+            if (notif.ephemeral) {
+                notif.popup = false;
+                notif.close();
+                return;
+            }
             // Always expire if the active workspace has a fullscreen window
             if (GlobalConfig.notifs.expire || notif.hasFullscreen)
                 notif.popup = false;
