@@ -9,7 +9,7 @@ IconImage {
 
     required property color colour
 
-    asynchronous: true
+    asynchronous: false
 
     layer.enabled: true
     layer.effect: Colouriser {

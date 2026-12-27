@@ -19,7 +19,7 @@ Image {
         }
     }
 
-    asynchronous: true
+    asynchronous: !String(source).startsWith("image://icon/") // Qt icon loading crashes when done from two threads
     fillMode: Image.PreserveAspectCrop
 
     sourceSize: {

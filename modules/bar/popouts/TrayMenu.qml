@@ -125,13 +125,13 @@ StackView {
                         Loader {
                             id: icon
 
-                            asynchronous: true
+                            asynchronous: false
                             anchors.left: parent.left
 
                             active: item.modelData.icon !== ""
 
                             sourceComponent: IconImage {
-                                asynchronous: true
+                                asynchronous: false
                                 implicitSize: label.implicitHeight
 
                                 source: item.modelData.icon
