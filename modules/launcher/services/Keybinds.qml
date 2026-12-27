@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import qs.services
 
@@ -48,7 +49,7 @@ QtObject {
 
                     for (const b of binds) {
                         const action = b.dispatcher + (b.arg ? " " + b.arg : "");
-                        const description = (b.has_description !== undefined && b.has_description && b.description) ? b.description : action;
+                        const description = b.description || action;
                         
                         let mods = [];
                         const m = b.modmask;
@@ -93,7 +94,7 @@ QtObject {
         }
         keybinds = [];
         initialized = false;
-        if (Hypr.usingLua) {
+        if (Hyprland.usingLua) {
             luaReader.running = true;
         } else {
             fallbackReader.running = true;
@@ -103,7 +104,7 @@ QtObject {
     function reload() {
         keybinds = [];
         initialized = false;
-        if (Hypr.usingLua) {
+        if (Hyprland.usingLua) {
             luaReader.running = true;
         } else {
             fallbackReader.running = true;
@@ -133,7 +134,7 @@ QtObject {
         }
 
         // 2. Direct Lua evaluation in Hyprland
-        if (Hypr.usingLua && item.lua) {
+        if (Hyprland.usingLua && item.lua) {
             Quickshell.execDetached(["hyprctl", "eval", item.lua]);
             return;
         }
@@ -147,7 +148,7 @@ QtObject {
             Quickshell.execDetached(["sh", "-c", action.slice(5)]);
         } else if (action.startsWith("global ")) {
             const name = action.slice(7).trim();
-            if (Hypr.usingLua) {
+            if (Hyprland.usingLua) {
                 Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.global("${name}")`]);
             } else {
                 Quickshell.execDetached(["hyprctl", "dispatch", action]);
@@ -155,7 +156,7 @@ QtObject {
         } else if (action.startsWith("eval ")) {
             Quickshell.execDetached(["hyprctl", "eval", action.slice(5)]);
         } else {
-            if (Hypr.usingLua) {
+            if (Hyprland.usingLua) {
                 Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.${action}()`]);
             } else {
                 Quickshell.execDetached(["hyprctl", "dispatch", action]);

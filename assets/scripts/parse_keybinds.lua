@@ -196,6 +196,7 @@ function hl.dsp.window.drag(opts)
 end
 
 function hl.dsp.window.resize(opts)
+    if opts and opts.keep_desc then return opts end
     if opts and (opts.x or opts.y) then
         local x = opts.x or 0
         local y = opts.y or 0
@@ -276,16 +277,17 @@ function hl.dsp.group.toggle()
     }
 end
 
-function hl.dsp.group.lock_active()
+function hl.dsp.group.lock()
     return {
         type = "dispatch",
         dispatcher = "lockactivegroup",
         arg = "toggle",
         action = "lockactivegroup toggle",
         desc = "Lock active group",
-        lua = 'hl.dispatch(hl.dsp.group.lock_active())'
+        lua = 'hl.dispatch(hl.dsp.group.lock())'
     }
 end
+hl.dsp.group.lock_active = hl.dsp.group.lock -- Deprecated name
 
 function hl.dsp.workspace.toggle_special(name)
     name = name or ""
@@ -370,7 +372,30 @@ local hl_mt = {
 setmetatable(hl, hl_mt)
 _G.hl = hl
 
--- Preload rich mock of utils.functions
+-- Unknown dispatchers get a readable name derived from their path (e.g. group.foo_bar -> "Group foo bar").
+-- Without this, one new dispatcher in the config would abort loading and hide every bind after it.
+local function fallback_dispatchers(tbl, path)
+    setmetatable(tbl, {
+        __index = function(_, k)
+            local full = path .. k
+            return function()
+                local words = full:gsub("[%._]", " ")
+                return {
+                    type = "dispatch",
+                    action = full,
+                    desc = words:sub(1, 1):upper() .. words:sub(2),
+                    lua = string.format("hl.dispatch(hl.dsp.%s())", full)
+                }
+            end
+        end
+    })
+end
+fallback_dispatchers(hl.dsp, "")
+fallback_dispatchers(hl.dsp.window, "window.")
+fallback_dispatchers(hl.dsp.group, "group.")
+fallback_dispatchers(hl.dsp.workspace, "workspace.")
+
+-- Preload rich mock of hyprland.functions
 local mock_fn = {
     wsaction = function(action, range, i)
         local is_group = (range == "group")
@@ -379,7 +404,8 @@ local mock_fn = {
             _type = "fn_wsaction",
             action = (action == "move" and "movetoworkspace " or "workspace ") .. ws_target,
             desc = (action == "move" and "Move Window to Workspace " or "Go to Workspace ") .. (is_group and ("Group " .. i) or i),
-            lua = string.format('require("utils.functions").wsaction(%q, %q, %d)()', action, range or "", i)
+            keep_desc = true,
+            lua = string.format('require("hyprland.functions").wsaction(%q, %q, %d)()', action, range or "", i)
         }
     end,
     toggle = function(special_workspace)
@@ -394,22 +420,24 @@ local mock_fn = {
             _type = "fn_toggle",
             action = "togglespecialworkspace " .. (special_workspace == "specialws" and "special" or special_workspace),
             desc = friendly_names[special_workspace] or ("Workspace: " .. special_workspace),
-            lua = string.format('require("utils.functions").toggle(%q)()', special_workspace)
+            lua = string.format('require("hyprland.functions").toggle(%q)()', special_workspace)
         }
     end,
     resize_active_window = function(x, y)
         return {
             _type = "fn_resize",
             action = string.format("resizeactive %d %d", x * 8, y * 6),
-            desc = string.format("Resize Window (%d%%, %d%%)", x, y),
-            lua = string.format('require("utils.functions").resize_active_window(%d, %d)()', x, y)
+            desc = (x ~= 0 and (x > 0 and "Widen Window" or "Narrow Window")) or (y > 0 and "Heighten Window" or "Shorten Window"),
+            keep_desc = true,
+            relative = true,
+            lua = string.format('require("hyprland.functions").resize_active_window(%d, %d)()', x, y)
         }
     end,
     resize_by_screen = function(x, y) return { x = 1056, y = 756, relative = false } end,
     move_actions = function(win) return {} end,
     resizer = function() end,
 }
-package.preload["utils.functions"] = function()
+package.preload["hyprland.functions"] = function()
     return mock_fn
 end
 
@@ -547,6 +575,22 @@ local description_mappings = {
     ["exec pkill fuzzel || caelestia clipboard"] = "Clipboard History",
     ["exec pkill fuzzel || caelestia clipboard -d"] = "Delete Clipboard History",
     ["exec pkill fuzzel || caelestia emoji -p"] = "Emoji Picker",
+    ["exec qs -c caelestia kill"] = "Quit Shell",
+    ["exec qs -c caelestia kill; sleep .1; qs -c caelestia -n -d"] = "Restart Shell",
+    ["exec qs -c caelestia -n -d; global caelestia:lock"] = "Restart Shell and Lock",
+    ["exec caelestia toggle specialws"] = "Special Workspace",
+    ["exec caelestia toggle sysmon"] = "System Monitor",
+    ["exec caelestia toggle music"] = "Music",
+    ["exec caelestia toggle communication"] = "Communication",
+    ["exec caelestia toggle todo"] = "To-Do",
+    ["exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"] = "Mute / Unmute Microphone",
+    ["exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"] = "Mute / Unmute Sound",
+    ["togglefloating; pin"] = "Picture in Picture",
+    ["resizewindowpixel exact 1056 756"] = "Resize Window to 55% x 70%",
+    ["mouse:272"] = "Move Window (drag)",
+    ["mouse:273"] = "Resize Window (drag)",
+    ["exec systemctl suspend"] = "Sleep",
+    ["exec systemctl suspend-then-hibernate"] = "Sleep, then Hibernate",
     ["killactive"] = "Close Window",
     ["togglefloating"] = "Toggle Floating",
     ["fullscreen 0"] = "Fullscreen",
@@ -598,6 +642,14 @@ if vars.editor then description_mappings["exec " .. vars.editor] = "Editor (" ..
 if vars.fileExplorer then description_mappings["exec " .. vars.fileExplorer] = "File Explorer (" .. vars.fileExplorer .. ")" end
 if vars.audioSettings then description_mappings["exec " .. vars.audioSettings] = "Audio Settings (" .. vars.audioSettings .. ")" end
 
+-- Commands containing user variables (volume step, max volume), so matched by pattern
+local command_patterns = {
+    { "wpctl set%-volume .-%%%+", "Volume Up" },
+    { "wpctl set%-volume .-%%%-", "Volume Down" },
+    { "ydotool type .-cliphist", "Paste Latest Clipboard Entry as Typing" },
+    { "^notify%-send .-Test notification", "Send Test Notification" },
+}
+
 local results = {}
 local seen = {}
 
@@ -611,6 +663,7 @@ for _, b in ipairs(binds) do
             local cmd_str = nil
             local lua_str = nil
             local act = b.action
+            local keep_desc = false
 
             if type(act) == "function" then
                 recorded_dispatches = {}
@@ -632,6 +685,7 @@ for _, b in ipairs(binds) do
                 elseif type(res) == "table" then
                     action_str = res.action or ""
                     desc_str = res.desc or res.action or ""
+                    keep_desc = res.keep_desc
                     lua_str = res.lua
                     cmd_str = res.cmd
                 elseif type(res) == "string" then
@@ -641,6 +695,7 @@ for _, b in ipairs(binds) do
             elseif type(act) == "table" then
                 action_str = act.action or ""
                 desc_str = act.desc or act.action or ""
+                keep_desc = act.keep_desc
                 lua_str = act.lua
                 cmd_str = act.cmd
             elseif type(act) == "string" then
@@ -679,7 +734,7 @@ for _, b in ipairs(binds) do
                     elseif action_str == "togglegroup" then
                         lua_str = 'hl.dispatch(hl.dsp.group.toggle())'
                     elseif action_str == "lockactivegroup toggle" then
-                        lua_str = 'hl.dispatch(hl.dsp.group.lock_active())'
+                        lua_str = 'hl.dispatch(hl.dsp.group.lock())'
                     elseif action_str == "moveoutofgroup" or action_str == "moveoutofgroup outofgroup" then
                         lua_str = 'hl.dispatch(hl.dsp.window.move({ out_of_group = true }))'
                     elseif action_str == "cyclenext" then
@@ -714,7 +769,9 @@ for _, b in ipairs(binds) do
                 end
                 
                 -- Check friendly description
-                local friendly_desc = description_mappings[action_str]
+                -- A description set on the bind itself always wins
+                local flag_desc = type(b.flags) == "table" and (b.flags.description or b.flags.desc) or nil
+                local friendly_desc = flag_desc or (keep_desc and desc_str) or description_mappings[action_str]
                 if not friendly_desc then
                     -- Pattern match workspaces
                     local ws_num = action_str:match("^workspace (%d+)$")
@@ -724,6 +781,15 @@ for _, b in ipairs(binds) do
                         local move_ws_num = action_str:match("^movetoworkspace (%d+)$")
                         if move_ws_num then
                             friendly_desc = "Move Window to Workspace " .. move_ws_num
+                        end
+                    end
+                end
+
+                if not friendly_desc and cmd_str then
+                    for _, p in ipairs(command_patterns) do
+                        if cmd_str:find(p[1]) then
+                            friendly_desc = p[2]
+                            break
                         end
                     end
                 end
