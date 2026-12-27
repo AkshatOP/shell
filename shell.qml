@@ -10,6 +10,7 @@ import Caelestia.Config
 import qs.services
 import qs.modules.background
 import qs.modules.drawers
+import qs.modules.focus
 import qs.modules.lock
 import qs.modules.shimeji
 import qs.utils
@@ -26,6 +27,8 @@ ShellRoot {
         Players;
         Brightness;
         LibConfig;
+        ScreenTime;
+        FocusTimer;
         Weather.reload();
 
         if (GlobalConfig.utilities.vpn.enabled)

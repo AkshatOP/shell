@@ -8,6 +8,7 @@ import Caelestia.Config
 import Caelestia.I18n
 import qs.components
 import qs.components.filedialog
+import qs.modules.focus
 
 Item {
     id: root
@@ -40,6 +41,12 @@ Item {
                 iconName: "cloud",
                 text: Tr.tr("Weather"),
                 enabled: Config.dashboard.showWeather
+            },
+            {
+                component: focusComponent,
+                iconName: "timer",
+                text: Tr.tr("Focus"),
+                enabled: true
             }
         ];
         return allTabs.filter(tab => tab.enabled);
@@ -183,7 +190,13 @@ Item {
             Component {
                 id: weatherComponent
 
-                WeatherTab {}
+                VacuitedWeatherTab {}
+            }
+
+            Component {
+                id: focusComponent
+
+                FocusTab {}
             }
 
             Behavior on contentX {

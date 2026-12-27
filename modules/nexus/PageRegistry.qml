@@ -92,6 +92,14 @@ QtObject {
             category: "shell"
         },
 
+        // Focus Suite (ported from vacuited)
+        {
+            label: Tr.tr("Focus"),
+            icon: "timer",
+            description: Tr.tr("Timer, goals, subjects, screen time"),
+            category: "shell"
+        },
+
         // About
         {
             label: Tr.tr("About"),

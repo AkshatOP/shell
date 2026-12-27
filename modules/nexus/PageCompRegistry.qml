@@ -17,6 +17,7 @@ import qs.modules.nexus.pages.services
 import qs.modules.nexus.pages.wallandstyle
 import qs.modules.nexus.pages.panels.taskbar
 import qs.modules.nexus.pages.tokens
+import qs.modules.focus
 
 QtObject {
     id: root
@@ -200,6 +201,15 @@ QtObject {
                 }
                 Component {
                     ShellElementsPage {}
+                }
+            }
+        },
+
+        // Focus Suite (ported from vacuited)
+        Component {
+            StackPage {
+                Component {
+                    FocusPage {}
                 }
             }
         },
