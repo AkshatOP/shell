@@ -125,7 +125,7 @@ StyledRect {
         required property var modelData
 
         icon: modelData === Storage.primaryDisk ? "check" : ""
-        text: modelData.mount
+        text: modelData.mount === "/" ? "Arch (/)" : modelData.mount.split("/").pop()
         activeIcon: "storage"
     }
 }

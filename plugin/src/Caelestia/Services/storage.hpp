@@ -44,7 +44,7 @@ protected:
     void tick() override;
 
 private:
-    // One physical disk (or zfs pool), accumulated across the filesystems on it
+    // One mounted filesystem (or zfs pool), keyed by mount point (or pool name)
     struct Accum {
         quint64 usedBytes = 0;
         quint64 totalBytes = 0;
@@ -58,6 +58,7 @@ private:
         quint64 totalBytes = 0;
         quint64 usedBytes = 0;
         bool hasRoot = false;
+        QString mount;
         QByteArray device;
         QByteArray fsType;
     };

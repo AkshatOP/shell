@@ -102,13 +102,8 @@ Storage::Storage(QObject* parent)
 }
 
 qreal Storage::percentage() const {
-    qreal totalUsed = 0.0;
-    qreal totalSize = 0.0;
-    for (const DiskInfo* d : m_disks) {
-        totalUsed += d->used();
-        totalSize += d->total();
-    }
-    return totalSize > 0.0 ? totalUsed / totalSize : 0.0;
+    // Sorted root first, so this is the system filesystem rather than a sum over other OSes' partitions
+    return m_disks.isEmpty() ? 0.0 : m_disks.first()->perc();
 }
 
 bool Storage::sameOrder(const QList<DiskInfo*>& a, const QList<DiskInfo*>& b) {
@@ -218,9 +213,17 @@ QHash<QByteArray, Storage::DeviceEntry> Storage::collectDevices() {
         const auto totalBytes = static_cast<quint64>(v.bytesTotal());
         const auto availBytes = static_cast<quint64>(v.bytesAvailable());
         const auto usedBytes = totalBytes > availBytes ? totalBytes - availBytes : 0;
-        const auto isRoot = v.rootPath() == u"/";
+        const auto mount = v.rootPath();
+        const auto isRoot = mount == u"/";
+
+        // Boot partitions are not useful storage
+        if (mount == u"/boot" || mount.startsWith(u"/boot/") || mount == u"/efi")
+            continue;
 
         DeviceEntry& e = byDevice[device];
+        // The same device can be mounted several times (bind mounts, subvolumes): prefer /, else the shortest path
+        if (e.mount.isEmpty() || mount.size() < e.mount.size())
+            e.mount = mount;
         e.device = device;
         e.fsType = v.fileSystemType();
         e.totalBytes = totalBytes;
@@ -259,15 +262,12 @@ Storage::AccumHash Storage::foldToDisks(const QHash<QByteArray, DeviceEntry>& by
             continue;
         }
 
-        for (const auto& d : disks) {
-            if (d.startsWith(u"zram"))
-                continue;
+        if (std::ranges::all_of(disks, [](const QString& d) {
+                return d.startsWith(u"zram");
+            }))
+            continue;
 
-            Accum& a = byDisk[d];
-            a.usedBytes += e.usedBytes;
-            a.totalBytes += e.totalBytes;
-            a.hasRoot = a.hasRoot || e.hasRoot;
-        }
+        byDisk[e.mount] = { e.usedBytes, e.totalBytes, e.hasRoot };
     }
 
     return byDisk;
